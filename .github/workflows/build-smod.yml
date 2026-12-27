@@ -42,12 +42,30 @@ jobs:
           set -eu
           COMMIT=$(curl -fsSL "https://github.com/sunrise-org/sunrise/releases/download/nightly/sdk.json" | sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' | head -n 1)
           [ -n "$COMMIT" ] || { echo "Could not read Nightly commit" >&2; exit 1; }
-          echo "Using Nightly SDK commit: $COMMIT"
           sed -i "s/^sunrise = .*/sunrise = \"$COMMIT\"/" sunrise-mod.toml
+          cargo sunrise-mod check
           cargo sunrise-mod build --verbose
+
+      - name: Export SDK Hooks
+        run: |
+          {
+            echo "=== HOOKS (break / block / input / key / mouse / scroll / use / chat) ==="
+            for q in break block input key mouse scroll button controller interact use chat tick; do
+              echo "--- query: $q ---"
+              cargo sunrise-mod hooks "$q" || true
+            done
+            echo "=== TRAIT HOOKS DEFINITIONS ==="
+            grep -rn "fn " .sunrise/sdk/api/crates/sunrise-mod-api/src/ | head -n 200 || true
+          } > sdk_hooks.txt
 
       - name: Upload .smod artifact
         uses: actions/upload-artifact@v4
         with:
           name: ftb_ultimine_smod
           path: target/sunrise-mod/*.smod
+
+      - name: Upload SDK hooks list
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk_hooks
+          path: sdk_hooks.txt
