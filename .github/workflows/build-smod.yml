@@ -49,12 +49,18 @@ jobs:
       - name: Export SDK Hooks
         run: |
           {
-            echo "=== HOOK SIGNATURES ==="
-            grep -rn -A 4 -E "fn (break_block|player_destroyed_block|player_toggle_sneak|player_switch_hotbar_slot_post|right_click_item|use_item|mouse_scrolling)\(" .sunrise/sdk/api/ || true
-            echo "=== EVENT STRUCTS ==="
-            grep -rn -A 15 -E "pub struct (BreakBlockEvent|PlayerDestroyedBlockEvent|PlayerToggleSneakEvent|PlayerSwitchHotbarSlotPostEvent|RightClickItemEvent|UseItemEvent)\b" .sunrise/sdk/api/ || true
-            echo "=== LEVEL & PLAYER METHODS ==="
-            grep -rn "fn " .sunrise/sdk/api/crates/sunrise-mod-api/src/ | grep -iE "(block|destroy|break|sneak|look|yaw|pitch|rotation|held|main_hand|hand|inventory|tell|action_bar|command)" | head -n 150 || true
+            echo "=== BREAK_BLOCK DOCS ==="
+            grep -rn -B 12 -E "fn (break_block|player_destroyed_block)\(" .sunrise/sdk/api/crates/sunrise-mod-vocab/generated/ || true
+            echo "=== SERVERHOST TRAIT ==="
+            grep -rn -A 120 "pub trait ServerHost" .sunrise/sdk/api/crates/ || true
+            echo "=== HOST TRAIT ==="
+            grep -rn -A 100 "pub trait Host\b" .sunrise/sdk/api/crates/ || true
+            echo "=== LEVELHOST & LEVELREF ==="
+            grep -rn -A 80 -E "pub (trait LevelHost|struct LevelRef)|impl LevelRef\b" .sunrise/sdk/api/crates/ || true
+            echo "=== PLAYERREF ==="
+            grep -rn -A 120 "impl PlayerRef" .sunrise/sdk/api/crates/ || true
+            echo "=== ITEMCLICK & BLOCKSTATE ==="
+            grep -rn -A 30 -E "pub struct (ItemClick|BlockState)\b" .sunrise/sdk/api/crates/ || true
           } > sdk_hooks.txt
 
       - name: Upload .smod artifact
