@@ -6,3 +6,4 @@ authors = ["Gamer6Mil"]
 side = "both"
 
 [native]
+game = "26.3"
