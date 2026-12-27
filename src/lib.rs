@@ -3,10 +3,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 
-use mod_api::{
-    self, Flow, Hooks, LevelRef, PlayerDestroyedBlockEvent, PlayerLoggedInEvent,
-    PlayerSwitchHotbarSlotPreEvent, PlayerToggleSneakEvent, ServerHost, Text,
-};
+use mod_api::prelude::*;
+use mod_api::{self, *};
 
 const MAX_BLOCKS: usize = 64;
 
