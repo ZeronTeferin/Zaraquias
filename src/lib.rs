@@ -336,7 +336,7 @@ impl Hooks for Mod {
             if !is_creative && living.weapon_item(host).is_none() {
                 break;
             }
-            let _ = player.destroy_block(host, pos);
+                        let _ = player.destroy_block(host, pos, true);
         }
 
         if let Ok(mut st) = state().lock() {
