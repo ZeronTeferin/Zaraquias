@@ -39,7 +39,11 @@ jobs:
 
       - name: Pin Nightly SDK and Build .smod
         run: |
-          cargo sunrise-mod pin nightly
+          set -eu
+          COMMIT=$(curl -fsSL "https://github.com/sunrise-org/sunrise/releases/download/nightly/sdk.json" | sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' | head -n 1)
+          [ -n "$COMMIT" ] || { echo "Could not read Nightly commit" >&2; exit 1; }
+          echo "Using Nightly SDK commit: $COMMIT"
+          sed -i "s/^sunrise = .*/sunrise = \"$COMMIT\"/" sunrise-mod.toml
           cargo sunrise-mod build --verbose
 
       - name: Upload .smod artifact
