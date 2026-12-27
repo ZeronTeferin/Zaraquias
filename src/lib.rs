@@ -5,23 +5,23 @@ use std::sync::{Mutex, OnceLock};
 
 use mod_api::{
     self, Flow, Hooks, HostSide, LevelRef, PlayerDestroyedBlockEvent, PlayerLoggedInEvent,
-    PlayerSwitchHotbarSlotPreEvent, PlayerToggleSneakEvent, ServerHost, Text,
+    RightClickItemEvent, ServerHost, Text,
 };
 
 const MAX_BLOCKS: usize = 64;
 
-const MODES: [&str; 5] = [
+const MODES: [&str; 6] = [
     "Veio / Arvore",
     "Area 3x3",
     "Tunel 1x2",
     "Escada Descendo",
     "Escada Subindo",
+    "Desligado (1 bloco)",
 ];
 
 #[derive(Default)]
 struct UltimineState {
     modes: HashMap<u128, usize>,
-    sneaking: HashMap<u128, bool>,
     active: HashSet<u128>,
 }
 
@@ -186,38 +186,22 @@ impl Hooks for Mod {
         if let Some(player) = host.player(event.player) {
             let _ = player.tell(
                 host,
-                Text::literal("FTB Ultimine carregado! Agache (R3) + L1/R1 para trocar o modo."),
+                Text::literal(
+                    "FTB Ultimine carregado! Agache + Acao (L2) com ferramenta para trocar o modo.",
+                ),
             );
         }
     }
 
-    fn player_toggle_sneak(
-        &self,
-        _host: &mut dyn ServerHost,
-        event: &mut PlayerToggleSneakEvent<'_>,
-    ) {
-        if let Ok(mut st) = state().lock() {
-            st.sneaking.insert(event.player, event.sneaking);
-        }
-    }
-
-    fn player_switch_hotbar_slot_pre(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut PlayerSwitchHotbarSlotPreEvent,
-    ) -> Flow {
-        let Some(player) = host.player(event.player) else {
+    fn right_click_item(&self, host: HostSide, _event: &mut RightClickItemEvent<'_>) -> Flow {
+        let HostSide::Server(host) = host else {
+            return Flow::Continue;
+        };
+        let Some(player) = host.players().acting_player() else {
             return Flow::Continue;
         };
 
-        let is_sneaking = state()
-            .lock()
-            .ok()
-            .and_then(|st| st.sneaking.get(&event.player).copied())
-            .unwrap_or(false)
-            || player.entity().is_crouching(host).unwrap_or(false);
-
-        if !is_sneaking {
+        if !player.entity().is_crouching(host).unwrap_or(false) {
             return Flow::Continue;
         }
 
@@ -231,17 +215,11 @@ impl Hooks for Mod {
             return Flow::Continue;
         }
 
-        let diff = (event.new_slot - event.old_slot).rem_euclid(9);
-        let delta: isize = match diff {
-            1 => 1,
-            8 => -1,
-            _ => return Flow::Continue,
-        };
-
+        let uuid = player.uuid();
         let new_mode = if let Ok(mut st) = state().lock() {
-            let cur = *st.modes.get(&event.player).unwrap_or(&0) as isize;
-            let next = (cur + delta).rem_euclid(MODES.len() as isize) as usize;
-            st.modes.insert(event.player, next);
+            let cur = *st.modes.get(&uuid).unwrap_or(&0);
+            let next = (cur + 1) % MODES.len();
+            st.modes.insert(uuid, next);
             next
         } else {
             return Flow::Continue;
@@ -264,22 +242,12 @@ impl Hooks for Mod {
         };
         let uuid = player.uuid();
 
-        let (already_active, is_sneaking_cached, mode) = match state().lock() {
-            Ok(st) => (
-                st.active.contains(&uuid),
-                st.sneaking.get(&uuid).copied().unwrap_or(false),
-                *st.modes.get(&uuid).unwrap_or(&0),
-            ),
+        let (already_active, mode) = match state().lock() {
+            Ok(st) => (st.active.contains(&uuid), *st.modes.get(&uuid).unwrap_or(&0)),
             Err(_) => return,
         };
 
-        if already_active {
-            return;
-        }
-
-        let is_sneaking =
-            is_sneaking_cached || player.entity().is_crouching(host).unwrap_or(false);
-        if !is_sneaking {
+        if already_active || mode == 5 {
             return;
         }
 
