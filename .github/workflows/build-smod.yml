@@ -1,4 +1,4 @@
- name: Build Starling Mod (.smod)
+name: Build Starling Mod (.smod)
 
 on:
   push:
