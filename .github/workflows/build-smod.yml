@@ -46,75 +46,30 @@ jobs:
           cargo sunrise-mod check
           cargo sunrise-mod build --verbose
 
-      - name: Export Full SDK API
+      - name: Export Host Methods Only
         run: |
           python3 - << 'PYEOF'
-          import os, re
-
-          root = ".sunrise/sdk/api/crates"
+          import os
+          root = ".sunrise/sdk/api/crates/sunrise-mod-vocab/src/host"
           out = []
-
-          hooks = [
-              "break_block", "player_destroyed_block", "player_toggle_sneak",
-              "player_switch_hotbar_slot_post", "right_click_item", "right_click_block",
-              "left_click_block", "use_item", "mouse_scrolling", "input_key",
-              "key_mapping_pre", "player_logged_in", "server_tick"
-          ]
-          gen_path = os.path.join(root, "sunrise-mod-vocab", "generated", "mod_api_generated.rs")
-          if os.path.exists(gen_path):
-              lines = open(gen_path, encoding="utf-8", errors="ignore").readlines()
-              out.append("=== TARGET HOOKS & EVENTS ===\n")
-              pat = re.compile(r"^\s*fn (" + "|".join(hooks) + r")\(")
-              for i, line in enumerate(lines):
-                  if pat.search(line):
-                      out.extend(lines[max(0, i - 15):min(len(lines), i + 3)])
-                      out.append("---\n")
-              ev_pat = re.compile(r"^\s*pub struct (BreakBlock|PlayerDestroyedBlock|PlayerToggleSneak|PlayerSwitchHotbarSlotPost|RightClickItem|RightClickBlock|LeftClickBlock|UseItem|MouseScrolling|InputKey|KeyMappingPre|PlayerLoggedIn|ServerTick)Event\b")
-              for i, line in enumerate(lines):
-                  if ev_pat.search(line):
-                      out.extend(lines[i:min(len(lines), i + 25)])
-                      out.append("---\n")
-
-          out.append("=== SDK PUBLIC API ===\n")
-          kw = ("host", "player", "level", "world", "block", "item", "hand", "text", "click", "entity", "living", "input", "key", "direction", "pos", "handle", "ref")
           for dirpath, _, filenames in os.walk(root):
-              low_dir = dirpath.lower()
-              if "generated" in low_dir or "fixture" in low_dir or "test" in low_dir:
-                  continue
               for fn in sorted(filenames):
-                  low_fn = fn.lower()
-                  if not low_fn.endswith(".rs") or "test" in low_fn or "fixture" in low_fn:
+                  if not fn.endswith(".rs") or "test" in fn.lower():
                       continue
                   full = os.path.join(dirpath, fn)
-                  if not any(k in full.lower() for k in kw):
-                      continue
                   lines = open(full, encoding="utf-8", errors="ignore").readlines()
-                  out.append(f"\n>>> FILE: {full}\n")
-                  i = 0
-                  while i < len(lines):
-                      s = lines[i].lstrip()
-                      if s.startswith(("pub struct ", "pub enum ")):
+                  out.append(f"\n>>> {fn}\n")
+                  for i, line in enumerate(lines):
+                      s = line.lstrip()
+                      if s.startswith(("pub trait ", "impl ", "pub fn ", "fn ")):
                           j = i
-                          while j < len(lines) and j < i + 40:
-                              out.append(lines[j])
-                              if "}" in lines[j] or ";" in lines[j]:
-                                  break
-                              j += 1
-                          i = j + 1
-                      elif s.startswith(("pub trait ", "impl ", "impl<", "pub fn ", "fn ")):
-                          j = i
-                          while j < len(lines) and j < i + 15:
+                          while j < len(lines) and j < i + 8:
                               out.append(lines[j])
                               if "{" in lines[j] or ";" in lines[j]:
                                   break
                               j += 1
-                          i = j + 1
-                      else:
-                          i += 1
-
           with open("sdk_hooks.txt", "w", encoding="utf-8") as f:
               f.writelines(out)
-          print(f"Exported {len(out)} lines to sdk_hooks.txt")
           PYEOF
 
       - name: Upload .smod artifact
