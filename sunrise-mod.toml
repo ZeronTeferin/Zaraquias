@@ -4,3 +4,5 @@ version = "1.2.0"
 description = "Vein mining, tree capitator, 3x3, tunnels and stairs with controller support (L1/R1)."
 authors = ["Gamer6Mil"]
 side = "both"
+
+[native]
